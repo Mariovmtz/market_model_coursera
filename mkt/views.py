@@ -1,8 +1,8 @@
-from mkt.models import Ad
+from mkt.models import Ad, Comment
 from mkt.owner import OwnerListView, OwnerDetailView, OwnerDeleteView
-from mkt.forms import CreateForm
+from mkt.forms import CreateForm, CommentForm
 from django.views import View
-from django.urls import reverse_lazy
+from django.urls import reverse_lazy, reverse
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import HttpResponse
@@ -14,7 +14,13 @@ class AdListView(OwnerListView):
 
 class AdDetailView(OwnerDetailView):
     model = Ad
-
+    template_name = "mkt/ad_detail.html"
+    def get(self, request, pk) :
+        x = get_object_or_404(Ad, id=pk)
+        comments = Comment.objects.filter(ad=x).order_by('-updated_at')
+        comment_form = CommentForm()
+        context = { 'ad' : x, 'comments': comments, 'comment_form': comment_form }
+        return render(request, self.template_name, context)
 
 class AdCreateView(LoginRequiredMixin, View):
     #model = Ad
@@ -22,7 +28,7 @@ class AdCreateView(LoginRequiredMixin, View):
     #fields = ['title', 'price', 'text']
 
     template_name = 'mkt/ad_form.html'
-    success_url = reverse_lazy('Ad:all')
+    success_url = reverse_lazy('mkt:all')
 
     def get(self, request, pk=None):
         form = CreateForm()
@@ -47,7 +53,7 @@ class AdUpdateView(LoginRequiredMixin, View):
     #model = Ad
     #fields = ['title', 'price', 'text']
     template_name = 'mkt/ad_form.html'
-    success_url = reverse_lazy('ads:all')
+    success_url = reverse_lazy('mkt:all')
 
     def get(self, request, pk):
         ad = get_object_or_404(Ad, id=pk, owner=self.request.user)
@@ -72,6 +78,16 @@ class AdUpdateView(LoginRequiredMixin, View):
 class AdDeleteView(OwnerDeleteView):
     model = Ad
 
+class CommentCreateView(LoginRequiredMixin, View):
+    def post(self, request, pk) :
+        f = get_object_or_404(Ad, id=pk)
+        comment = Comment(text=request.POST['comment'], owner=request.user, ad=f)
+        comment.save()
+        return redirect(reverse('mkt:ad_detail', args=[pk]))
+
+class CommentDeleteView(OwnerDeleteView):
+    model = Comment
+    template_name = "mkt/comment_delete.html"
 
 def stream_file(request, pk):
     ad = get_object_or_404(Ad, id=pk)
