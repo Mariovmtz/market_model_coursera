@@ -1,4 +1,4 @@
-from mkt.models import Ad, Comment
+from mkt.models import Ad, Comment, Fav
 from mkt.owner import OwnerListView, OwnerDetailView, OwnerDeleteView
 from mkt.forms import CreateForm, CommentForm
 from django.views import View
@@ -9,8 +9,18 @@ from django.http import HttpResponse
 
 class AdListView(OwnerListView):
     model = Ad
-    # By convention:
-    # template_name = "mkt/ad_list.html"
+    template_name = "mkt/ad_list.html"
+
+    def get(self, request) :
+        ad_list = Ad.objects.all()
+        favorites = list()
+        if request.user.is_authenticated:
+            # rows = [{'id': 2}, {'id': 4} ... ]  (A list of rows)
+            rows = request.user.favorite_ads.values('id')
+            # favorites = [2, 4, ...] using list comprehension
+            favorites = [ row['id'] for row in rows ]
+        ctx = {'ad_list' : ad_list, 'favorites': favorites}
+        return render(request, self.template_name, ctx)
 
 class AdDetailView(OwnerDetailView):
     model = Ad
@@ -96,3 +106,35 @@ def stream_file(request, pk):
     response['Content-Length'] = len(ad.picture)
     response.write(ad.picture)
     return response
+
+# csrf exemption in class based views
+# https://stackoverflow.com/questions/16458166/how-to-disable-djangos-csrf-validation
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
+from django.db.utils import IntegrityError
+
+@method_decorator(csrf_exempt, name='dispatch')
+class AddFavoriteView(LoginRequiredMixin, View):
+    def post(self, request, pk) :
+        print("Add PK",pk)
+        t = get_object_or_404(Ad, id=pk)
+        fav = Fav(user=request.user, ad=t)
+        try:
+            fav.save()  # In case of duplicate key
+        except IntegrityError:
+            pass
+        return HttpResponse("Favorite added 42")
+
+@method_decorator(csrf_exempt, name='dispatch')
+class DeleteFavoriteView(LoginRequiredMixin, View):
+    def post(self, request, pk) :
+        print("Delete PK",pk)
+        t = get_object_or_404(Ad, id=pk)
+        try:
+            Fav.objects.get(user=request.user, ad=t).delete()
+        except Fav.DoesNotExist:
+            pass
+
+        return HttpResponse("Favorite deleted 42")
+
+
