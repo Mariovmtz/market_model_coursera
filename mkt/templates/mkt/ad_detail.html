@@ -36,7 +36,13 @@
 <p>
 {{ ad.text }}
 </p>
-<p>
+<p>{% if ad.tags.all %}
+<p>Tags:
+  {% for tag in ad.tags.all %}
+  <span style="border:1px grey solid; background-color: LightGreen;">{{ tag }}</span>
+  {% endfor %}
+</p>
+{% endif %}
   Price:  {{ ad.price }}
 </p>
 <p>
